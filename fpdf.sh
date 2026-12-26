@@ -5,7 +5,7 @@ set -euo pipefail
 
 VERSION="2026"
 TAG="pdf"
-DEB_NAME="pdf_${VERSION}_amd64.deb"
+DEB_NAME="fpdf_${VERSION}_amd64.deb"
 
 DEB_URL="https://github.com/longnguyen2026/pdf/releases/download/${TAG}/${DEB_NAME}"
 
