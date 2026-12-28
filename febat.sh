@@ -3,9 +3,9 @@ set -euo pipefail
 # Febat_1.1.6_amd64.deb
 # Febat_1.2.2_amd64.deb (giống Adobe 100%)
 
-VERSION="1.2.2"
+APP_VERSION="1.2.2"
 TAG="pdf"
-DEB_NAME="Febat_${VERSION}_amd64.deb"
+DEB_NAME="Febat_${APP_VERSION}_amd64.deb"
 
 DEB_URL="https://github.com/longnguyen2026/pdf/releases/download/${TAG}/${DEB_NAME}"
 
@@ -53,10 +53,10 @@ detect_installed() {
 
     while IFS=$'\t' read -r pkg ver; do
         [[ -n "$pkg" ]] && INSTALLED_PKGS+=("${pkg}:${ver}")
-    done < <(dpkg-query -W -f='${Status}\t${Package}\t${Version}\n' 'febat*' 'Febat*' 2>/dev/null \
+    done < <(dpkg-query -W -f='${Status}\t${Package}\t${Version}\n' 'pdf*' 'PDF*' 'febat*' 'Febat*' 2>/dev/null \
         | awk -F'\t' '$1 == "install ok installed" {print $2 "\t" $3}')
 
-    for bin_path in /usr/bin/febat /usr/local/bin/febat /usr/bin/Febat /usr/local/bin/Febat; do
+    for bin_path in /usr/bin/pdf /usr/local/bin/pdf /usr/bin/febat /usr/local/bin/febat; do
         if [[ -e "$bin_path" ]]; then
             INSTALLED_BINS+=("$bin_path")
         fi
@@ -65,7 +65,7 @@ detect_installed() {
 
 remove_installed() {
     if pgrep -x "pdf" >/dev/null 2>&1 || pgrep -x "febat" >/dev/null 2>&1; then
-        log_warn "Ứng dụng pdf đang chạy."
+        log_warn "Ứng dụng Febat/pdf đang chạy."
         if ask_yes_no "Đóng ứng dụng đang chạy trước khi gỡ?"; then
             pkill -x "pdf" 2>/dev/null || true
             pkill -x "febat" 2>/dev/null || true
@@ -98,11 +98,7 @@ remove_installed() {
 ARCH="$(dpkg --print-architecture)"
 if [[ "$ARCH" != "amd64" ]]; then
     log_err "Chỉ hỗ trợ kiến trúc amd64 (hiện tại: ${ARCH})."
-    exit 1Dfile-2.8.0-linux-amd64.deb
-sha256:2303462698331f515afa03c5502cc28cd8e190128eda758f63ccfc4668996a62
-113 MB
-2 minutes ago
-Febat-Editor-linux-amd64.deb
+    exit 1
 fi
 
 DISTRO_NAME="Linux"
@@ -129,10 +125,10 @@ if (( ${#INSTALLED_PKGS[@]} > 0 || ${#INSTALLED_BINS[@]} > 0 )); then
         log_info "Giữ nguyên bản hiện tại."
     fi
 else
-    log_info "Chưa cài đặt pdf."
+    log_info "Chưa cài đặt Febat/pdf."
 fi
 
-if ! ask_yes_no "Tải và cài đặt mới pdf ${VERSION} không?"; then
+if ! ask_yes_no "Tải và cài đặt mới Febat ${APP_VERSION} không?"; then
     log_info "Đã hủy."
     exit 0
 fi
@@ -152,4 +148,4 @@ sudo apt-get update -qq
 sudo apt-get install -y "$TMP_DEB"
 refresh_desktop_caches
 
-log_ok "Hoàn tất! Gõ 'pdf' hoặc mở từ menu ứng dụng."
+log_ok "Hoàn tất! Gõ 'febat' hoặc mở từ menu ứng dụng."
