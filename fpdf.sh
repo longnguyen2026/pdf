@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Dfile_2.8.0_amd64.deb
+
 # Fpdf_2026_amd64.deb
 
 VERSION="2026"
