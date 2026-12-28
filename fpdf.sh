@@ -56,7 +56,7 @@ detect_installed() {
     done < <(dpkg-query -W -f='${Status}\t${Package}\t${Version}\n' 'pdf*' 'PDF*' 2>/dev/null \
         | awk -F'\t' '$1 == "install ok installed" {print $2 "\t" $3}')
 
-    for bin_path in /usr/bin/pdf /usr/local/bin/pdf /usr/bin/mailcraft /usr/local/bin/mailcraft; do
+    for bin_path in /usr/bin/pdf /usr/local/bin/pdf /usr/bin/fpdf /usr/local/bin/fpdf; do
         if [[ -e "$bin_path" ]]; then
             INSTALLED_BINS+=("$bin_path")
         fi
@@ -64,11 +64,11 @@ detect_installed() {
 }
 
 remove_installed() {
-    if pgrep -x "pdf" >/dev/null 2>&1 || pgrep -x "mailcraft" >/dev/null 2>&1; then
+    if pgrep -x "pdf" >/dev/null 2>&1 || pgrep -x "fpdf" >/dev/null 2>&1; then
         log_warn "Ứng dụng pdf đang chạy."
         if ask_yes_no "Đóng ứng dụng đang chạy trước khi gỡ?"; then
             pkill -x "pdf" 2>/dev/null || true
-            pkill -x "mailcraft" 2>/dev/null || true
+            pkill -x "fpdf" 2>/dev/null || true
             sleep 1
         else
             log_err "Vui lòng đóng ứng dụng trước rồi chạy lại script."
@@ -85,7 +85,7 @@ remove_installed() {
         sudo apt-get remove -y "${pkg_names[@]}"
     fi
 
-    for bin_path in /usr/local/bin/pdf /usr/local/bin/mailcraft; do
+    for bin_path in /usr/local/bin/pdf /usr/local/bin/fpdf; do
         if [[ -e "$bin_path" ]] && ! dpkg -S "$bin_path" >/dev/null 2>&1; then
             sudo rm -f "$bin_path"
         fi
