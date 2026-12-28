@@ -1,15 +1,40 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Fpdf_2026_amd64.deb
+# ==============================================================================
+# KHU VỰC CẤU HÌNH - CHỈ CẦN SỬA CÁC DÒNG CÓ CHÚ THÍCH # [SỬA] BÊN DƯỚI
+# ==============================================================================
 
-VERSION="2026"
+# [SỬA] Tên hiển thị của ứng dụng (in ra màn hình thông báo)
+APP_LABEL="Fpdf"
+
+# [SỬA] Tên lệnh chạy / tên tiến trình / tên file binary (thường viết thường)
+APP_BIN="fpdf"
+
+# [SỬA] Phiên bản mới của file .deb (dùng APP_VERSION để không bị /etc/os-release ghi đè)
+APP_VERSION="2026"
+
+# [SỬA] Tên release tag trên GitHub
 TAG="pdf"
-DEB_NAME="Fpdf_${VERSION}_amd64.deb"
 
-DEB_URL="https://github.com/longnguyen2026/pdf/releases/download/${TAG}/${DEB_NAME}"
+# [SỬA] Tên repo trên GitHub
+REPO="pdf"
 
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pdf-install.XXXXXX")"
+# [SỬA] Tên file .deb đầy đủ cần tải
+DEB_NAME="Fpdf_${APP_VERSION}_amd64.deb"
+
+# [SỬA] Các mẫu tên gói DEB cũ để dò gỡ bỏ
+PKG_PATTERNS=("fpdf*" "Fpdf*" "pdf*" "PDF*")
+
+# [SỬA] Danh sách tên binary cũ cần kiểm tra và đóng trước khi gỡ
+BIN_NAMES=("fpdf" "pdf")
+
+# ==============================================================================
+# PHẦN XỬ LÝ TỰ ĐỘNG (KHÔNG CẦN SỬA KHI ĐỔI FILE .DEB MỚI)
+# ==============================================================================
+
+DEB_URL="https://github.com/longnguyen2026/${REPO}/releases/download/${TAG}/${DEB_NAME}"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/${APP_BIN}-install.XXXXXX")"
 TMP_DEB="${TMP_DIR}/${DEB_NAME}"
 
 log_info() { echo -e "\033[1;34m[INFO]\033[0m $*"; }
@@ -53,22 +78,33 @@ detect_installed() {
 
     while IFS=$'\t' read -r pkg ver; do
         [[ -n "$pkg" ]] && INSTALLED_PKGS+=("${pkg}:${ver}")
-    done < <(dpkg-query -W -f='${Status}\t${Package}\t${Version}\n' 'pdf*' 'PDF*' 2>/dev/null \
+    done < <(dpkg-query -W -f='${Status}\t${Package}\t${Version}\n' "${PKG_PATTERNS[@]}" 2>/dev/null \
         | awk -F'\t' '$1 == "install ok installed" {print $2 "\t" $3}')
 
-    for bin_path in /usr/bin/pdf /usr/local/bin/pdf /usr/bin/fpdf /usr/local/bin/fpdf; do
-        if [[ -e "$bin_path" ]]; then
-            INSTALLED_BINS+=("$bin_path")
-        fi
+    for bname in "${BIN_NAMES[@]}"; do
+        for bin_path in "/usr/bin/${bname}" "/usr/local/bin/${bname}"; do
+            if [[ -e "$bin_path" ]]; then
+                INSTALLED_BINS+=("$bin_path")
+            fi
+        done
     done
 }
 
 remove_installed() {
-    if pgrep -x "pdf" >/dev/null 2>&1 || pgrep -x "fpdf" >/dev/null 2>&1; then
-        log_warn "Ứng dụng pdf đang chạy."
+    local is_running=0
+    for bname in "${BIN_NAMES[@]}"; do
+        if pgrep -x "$bname" >/dev/null 2>&1; then
+            is_running=1
+            break
+        fi
+    done
+
+    if (( is_running == 1 )); then
+        log_warn "Ứng dụng ${APP_LABEL} đang chạy."
         if ask_yes_no "Đóng ứng dụng đang chạy trước khi gỡ?"; then
-            pkill -x "pdf" 2>/dev/null || true
-            pkill -x "fpdf" 2>/dev/null || true
+            for bname in "${BIN_NAMES[@]}"; do
+                pkill -x "$bname" 2>/dev/null || true
+            done
             sleep 1
         else
             log_err "Vui lòng đóng ứng dụng trước rồi chạy lại script."
@@ -85,7 +121,8 @@ remove_installed() {
         sudo apt-get remove -y "${pkg_names[@]}"
     fi
 
-    for bin_path in /usr/local/bin/pdf /usr/local/bin/fpdf; do
+    for bname in "${BIN_NAMES[@]}"; do
+        local bin_path="/usr/local/bin/${bname}"
         if [[ -e "$bin_path" ]] && ! dpkg -S "$bin_path" >/dev/null 2>&1; then
             sudo rm -f "$bin_path"
         fi
@@ -98,11 +135,7 @@ remove_installed() {
 ARCH="$(dpkg --print-architecture)"
 if [[ "$ARCH" != "amd64" ]]; then
     log_err "Chỉ hỗ trợ kiến trúc amd64 (hiện tại: ${ARCH})."
-    exit 1Dfile-2.8.0-linux-amd64.deb
-sha256:2303462698331f515afa03c5502cc28cd8e190128eda758f63ccfc4668996a62
-113 MB
-2 minutes ago
-Fpdf-Editor-linux-amd64.deb
+    exit 1
 fi
 
 DISTRO_NAME="Linux"
@@ -129,10 +162,10 @@ if (( ${#INSTALLED_PKGS[@]} > 0 || ${#INSTALLED_BINS[@]} > 0 )); then
         log_info "Giữ nguyên bản hiện tại."
     fi
 else
-    log_info "Chưa cài đặt pdf."
+    log_info "Chưa cài đặt ${APP_LABEL}."
 fi
 
-if ! ask_yes_no "Tải và cài đặt mới pdf ${VERSION} không?"; then
+if ! ask_yes_no "Tải và cài đặt mới ${APP_LABEL} ${APP_VERSION} không?"; then
     log_info "Đã hủy."
     exit 0
 fi
@@ -152,4 +185,4 @@ sudo apt-get update -qq
 sudo apt-get install -y "$TMP_DEB"
 refresh_desktop_caches
 
-log_ok "Hoàn tất! Gõ 'pdf' hoặc mở từ menu ứng dụng."
+log_ok "Hoàn tất! Gõ '${APP_BIN}' hoặc mở từ menu ứng dụng."
