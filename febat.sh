@@ -5,7 +5,7 @@ set -euo pipefail
 # Febat_1.1.6_amd64.deb
 # Febat_1.2.1_amd64.deb (giống Adobe 100%)
 
-VERSION="1.2.1"
+VERSION="1.2.2"
 TAG="pdf"
 DEB_NAME="Febat_${VERSION}_amd64.deb"
 
