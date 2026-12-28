@@ -53,10 +53,10 @@ detect_installed() {
 
     while IFS=$'\t' read -r pkg ver; do
         [[ -n "$pkg" ]] && INSTALLED_PKGS+=("${pkg}:${ver}")
-    done < <(dpkg-query -W -f='${Status}\t${Package}\t${Version}\n' 'pdf*' 'PDF*' 2>/dev/null \
+    done < <(dpkg-query -W -f='${Status}\t${Package}\t${Version}\n' 'febat*' 'Febat*' 2>/dev/null \
         | awk -F'\t' '$1 == "install ok installed" {print $2 "\t" $3}')
 
-    for bin_path in /usr/bin/pdf /usr/local/bin/pdf /usr/bin/febat /usr/local/bin/febat; do
+    for bin_path in /usr/bin/febat /usr/local/bin/febat /usr/bin/Febat /usr/local/bin/Febat; do
         if [[ -e "$bin_path" ]]; then
             INSTALLED_BINS+=("$bin_path")
         fi
