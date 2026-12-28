@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Dfile_2.8.0_amd64.deb
-# Febat_2026_amd64.deb
 # Febat_1.1.6_amd64.deb
-# Febat_1.2.1_amd64.deb (giống Adobe 100%)
+# Febat_1.2.2_amd64.deb (giống Adobe 100%)
 
 VERSION="1.2.2"
 TAG="pdf"
