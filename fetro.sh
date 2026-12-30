@@ -33,9 +33,7 @@ BIN_NAMES=("fetro" "Fetro")
 # PHẦN XỬ LÝ TỰ ĐỘNG (KHÔNG CẦN SỬA KHI ĐỔI FILE .DEB MỚI)
 # ==============================================================================
 
-DEB_URL="https://github.com/longnguyen2026/${REPO}/releases/download/${TAG}/${DEB_NAME}"
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/${APP_BIN}-install.XXXXXX")"
-TMP_DEB="${TMP_DIR}/${DEB_NAME}"
+# [ĐÃ SỬA] Dời phần khởi tạo DEB_URL, TMP_DIR, TMP_DEB xuống sau khi đọc /etc/os-release và kiểm tra công cụ tải
 
 log_info() { echo -e "\033[1;34m[INFO]\033[0m $*"; }
 log_warn() { echo -e "\033[1;33m[WARN]\033[0m $*"; }
@@ -43,7 +41,8 @@ log_ok()   { echo -e "\033[1;32m[OK]\033[0m $*"; }
 log_err()  { echo -e "\033[1;31m[ERR]\033[0m $*" >&2; }
 
 cleanup() {
-    rm -rf "$TMP_DIR"
+    # [ĐÃ SỬA] Kiểm tra TMP_DIR đã được tạo chưa trước khi xóa để tránh lỗi khi thoát sớm
+    [[ -n "${TMP_DIR:-}" ]] && rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
 
@@ -72,6 +71,30 @@ refresh_desktop_caches() {
     fi
 }
 
+# [ĐÃ SỬA] Thêm hàm kiểm tra tiến trình khớp tên chính xác hoặc đường dẫn/tiến trình con (tránh sót app wrapper/Electron)
+is_app_running() {
+    local bname="$1"
+    pgrep -x "$bname" >/dev/null 2>&1 || pgrep -f "/(usr/(local/)?bin|opt)/${bname}([[:space:]]|$)" >/dev/null 2>&1
+}
+
+stop_app_processes() {
+    local bname="$1"
+    pkill -x "$bname" 2>/dev/null || true
+    pkill -f "/(usr/(local/)?bin|opt)/${bname}([[:space:]]|$)" 2>/dev/null || true
+}
+
+# [ĐÃ SỬA] Thêm hàm kiểm tra file tải trên GitHub Release tồn tại trước khi gỡ bản cũ
+check_remote_deb() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSIL --head "$DEB_URL" >/dev/null 2>&1
+    elif command -v wget >/dev/null 2>&1; then
+        wget --spider -q "$DEB_URL"
+    else
+        log_err "Cần cài curl hoặc wget."
+        exit 1
+    fi
+}
+
 detect_installed() {
     INSTALLED_PKGS=()
     INSTALLED_BINS=()
@@ -93,7 +116,8 @@ detect_installed() {
 remove_installed() {
     local is_running=0
     for bname in "${BIN_NAMES[@]}"; do
-        if pgrep -x "$bname" >/dev/null 2>&1; then
+        # [ĐÃ SỬA] Dùng is_app_running thay vì chỉ pgrep -x
+        if is_app_running "$bname"; then
             is_running=1
             break
         fi
@@ -103,7 +127,8 @@ remove_installed() {
         log_warn "Ứng dụng ${APP_LABEL} đang chạy."
         if ask_yes_no "Đóng ứng dụng đang chạy trước khi gỡ?"; then
             for bname in "${BIN_NAMES[@]}"; do
-                pkill -x "$bname" 2>/dev/null || true
+                # [ĐÃ SỬA] Dùng stop_app_processes để đóng cả tiến trình wrapper/binary nếu có
+                stop_app_processes "$bname"
             done
             sleep 1
         else
@@ -146,6 +171,19 @@ if [[ -r /etc/os-release ]]; then
 fi
 log_info "Hệ điều hành: ${DISTRO_NAME} (${ARCH})"
 
+# [ĐÃ SỬA] Khởi tạo DEB_URL và thư mục tạm sau khi đã đọc /etc/os-release
+DEB_URL="https://github.com/longnguyen2026/${REPO}/releases/download/${TAG}/${DEB_NAME}"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/${APP_BIN}-install.XXXXXX")"
+TMP_DEB="${TMP_DIR}/${DEB_NAME}"
+
+# [ĐÃ SỬA] Kiểm tra file .deb trên GitHub trước khi hỏi gỡ bản cũ để tránh gỡ nhầm nếu link lỗi/404
+log_info "Đang kiểm tra gói trên GitHub: ${DEB_URL}"
+if ! check_remote_deb; then
+    log_err "Không tìm thấy hoặc không truy cập được file: ${DEB_URL}"
+    exit 1
+fi
+log_ok "Đã xác nhận file tồn tại trên GitHub Release."
+
 detect_installed
 if (( ${#INSTALLED_PKGS[@]} > 0 || ${#INSTALLED_BINS[@]} > 0 )); then
     log_warn "Phát hiện đã cài đặt:"
@@ -186,3 +224,4 @@ sudo apt-get install -y "$TMP_DEB"
 refresh_desktop_caches
 
 log_ok "Hoàn tất! Gõ '${APP_BIN}' hoặc mở từ menu ứng dụng."
+```[cite: 1]
