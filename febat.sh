@@ -18,7 +18,8 @@ log_ok()   { echo -e "\033[1;32m[OK]\033[0m $*"; }
 log_err()  { echo -e "\033[1;31m[ERR]\033[0m $*" >&2; }
 
 cleanup() {
-    rm -rf "$TMP_DIR"
+    # [ĐÃ SỬA] Kiểm tra TMP_DIR tồn tại trước khi xóa để tránh lỗi nếu thoát sớm
+    [[ -n "${TMP_DIR:-}" ]] && rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
 
@@ -47,6 +48,31 @@ refresh_desktop_caches() {
     fi
 }
 
+# [ĐÃ SỬA] Thêm hàm kiểm tra tiến trình đang chạy theo tên chính xác hoặc đường dẫn binary/wrapper
+is_app_running() {
+    local bname="$1"
+    pgrep -x "$bname" >/dev/null 2>&1 || pgrep -f "/(usr/(local/)?bin|opt)/${bname}([[:space:]]|$)" >/dev/null 2>&1
+}
+
+# [ĐÃ SỬA] Thêm hàm đóng tiến trình đang chạy theo cả tên chính xác và đường dẫn
+stop_app_processes() {
+    local bname="$1"
+    pkill -x "$bname" 2>/dev/null || true
+    pkill -f "/(usr/(local/)?bin|opt)/${bname}([[:space:]]|$)" 2>/dev/null || true
+}
+
+# [ĐÃ SỬA] Thêm hàm kiểm tra file .deb trên GitHub Release có truy cập được không
+check_remote_deb() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSIL --head "$DEB_URL" >/dev/null 2>&1
+    elif command -v wget >/dev/null 2>&1; then
+        wget --spider -q "$DEB_URL"
+    else
+        log_err "Cần cài curl hoặc wget."
+        exit 1
+    fi
+}
+
 detect_installed() {
     INSTALLED_PKGS=()
     INSTALLED_BINS=()
@@ -56,7 +82,8 @@ detect_installed() {
     done < <(dpkg-query -W -f='${Status}\t${Package}\t${Version}\n' 'pdf*' 'PDF*' 'febat*' 'Febat*' 2>/dev/null \
         | awk -F'\t' '$1 == "install ok installed" {print $2 "\t" $3}')
 
-    for bin_path in /usr/bin/pdf /usr/local/bin/pdf /usr/bin/febat /usr/local/bin/febat; do
+    # [ĐÃ SỬA] Bổ sung kiểm tra thêm /usr/bin/Febat và /usr/local/bin/Febat nếu có
+    for bin_path in /usr/bin/pdf /usr/local/bin/pdf /usr/bin/febat /usr/local/bin/febat /usr/bin/Febat /usr/local/bin/Febat; do
         if [[ -e "$bin_path" ]]; then
             INSTALLED_BINS+=("$bin_path")
         fi
@@ -64,11 +91,21 @@ detect_installed() {
 }
 
 remove_installed() {
-    if pgrep -x "pdf" >/dev/null 2>&1 || pgrep -x "febat" >/dev/null 2>&1; then
+    # [ĐÃ SỬA] Dùng vòng lặp qua các tên tiến trình (pdf, febat, Febat) thay vì chỉ pgrep -x cố định
+    local is_running=0
+    for bname in "pdf" "febat" "Febat"; do
+        if is_app_running "$bname"; then
+            is_running=1
+            break
+        fi
+    done
+
+    if (( is_running == 1 )); then
         log_warn "Ứng dụng Febat/pdf đang chạy."
         if ask_yes_no "Đóng ứng dụng đang chạy trước khi gỡ?"; then
-            pkill -x "pdf" 2>/dev/null || true
-            pkill -x "febat" 2>/dev/null || true
+            for bname in "pdf" "febat" "Febat"; do
+                stop_app_processes "$bname"
+            done
             sleep 1
         else
             log_err "Vui lòng đóng ứng dụng trước rồi chạy lại script."
@@ -85,7 +122,8 @@ remove_installed() {
         sudo apt-get remove -y "${pkg_names[@]}"
     fi
 
-    for bin_path in /usr/local/bin/pdf /usr/local/bin/febat; do
+    # [ĐÃ SỬA] Dọn thêm /usr/local/bin/Febat nếu không thuộc gói dpkg nào
+    for bin_path in /usr/local/bin/pdf /usr/local/bin/febat /usr/local/bin/Febat; do
         if [[ -e "$bin_path" ]] && ! dpkg -S "$bin_path" >/dev/null 2>&1; then
             sudo rm -f "$bin_path"
         fi
@@ -108,6 +146,14 @@ if [[ -r /etc/os-release ]]; then
     DISTRO_NAME="${PRETTY_NAME:-$NAME}"
 fi
 log_info "Hệ điều hành: ${DISTRO_NAME} (${ARCH})"
+
+# [ĐÃ SỬA] Kiểm tra file trên GitHub Release trước khi hỏi gỡ bản cũ
+log_info "Đang kiểm tra gói trên GitHub: ${DEB_URL}"
+if ! check_remote_deb; then
+    log_err "Không tìm thấy hoặc không truy cập được file: ${DEB_URL}"
+    exit 1
+fi
+log_ok "Đã xác nhận file tồn tại trên GitHub Release."
 
 detect_installed
 if (( ${#INSTALLED_PKGS[@]} > 0 || ${#INSTALLED_BINS[@]} > 0 )); then
