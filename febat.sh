@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Febat_26.12.29.01_amd64.deb (Mới nhất)
+# Febat_26.12.30.01_amd64.deb (Mới nhất)
 # Febat_1.2.2_amd64.deb (giống Adobe 100%)
 
-APP_VERSION="26.12.29.01"
+APP_VERSION="26.12.30.01"
 TAG="pdf"
 DEB_NAME="Febat_${APP_VERSION}_amd64.deb"
 
