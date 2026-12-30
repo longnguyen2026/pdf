@@ -224,4 +224,3 @@ sudo apt-get install -y "$TMP_DEB"
 refresh_desktop_caches
 
 log_ok "Hoàn tất! Gõ '${APP_BIN}' hoặc mở từ menu ứng dụng."
-```[cite: 1]
