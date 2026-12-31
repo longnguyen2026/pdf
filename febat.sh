@@ -147,13 +147,16 @@ if [[ -r /etc/os-release ]]; then
 fi
 log_info "Hệ điều hành: ${DISTRO_NAME} (${ARCH})"
 
-# [ĐÃ SỬA] Kiểm tra file trên GitHub Release trước khi hỏi gỡ bản cũ
-log_info "Đang kiểm tra gói trên GitHub: ${DEB_URL}"
+# [ĐÃ SỬA] Kiểm tra file .deb trên GitHub trước khi hỏi gỡ bản cũ để tránh gỡ nhầm nếu link lỗi/404
+#log_info "Đang kiểm tra gói trên GitHub: ${DEB_URL}"
+log_info "Đang kiểm tra gói tải deb"
+
 if ! check_remote_deb; then
-    log_err "Không tìm thấy hoặc không truy cập được file: ${DEB_URL}"
+ #   log_err "Không tìm thấy hoặc không truy cập được file: ${DEB_URL}"
+     log_err "Không tìm thấy hoặc không truy cập được file deb" 
     exit 1
 fi
-log_ok "Đã xác nhận file tồn tại trên GitHub Release."
+log_ok "Đã xác nhận file tồn tại file deb."
 
 detect_installed
 if (( ${#INSTALLED_PKGS[@]} > 0 || ${#INSTALLED_BINS[@]} > 0 )); then
